@@ -1,0 +1,6 @@
+node_modules/
+config.json
+android-apk/signing.keystore
+android-apk/signing-key-info.txt
+.DS_Store
+Thumbs.db

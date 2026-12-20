@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.parkle.suwon",
+        "sha256_cert_fingerprints": ["66:A0:94:B8:3C:D0:C8:DF:00:6C:09:EA:1B:A9:C3:55:65:85:EE:C0:E6:F7:63:94:B8:C4:5D:B2:37:A3:A0:4A"]
+      }
+    }]

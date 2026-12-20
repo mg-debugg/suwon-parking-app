@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f6f7" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Private</title>
+  <link rel="icon" type="image/png" href="/icons/icon-192.png?v=108" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png?v=108" />
+  <link rel="manifest" href="/manifest.json" />
+  <script>
+    (function () {
+      var isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      var isTwa = String(document.referrer || '').indexOf('android-app://app.parkle.suwon') === 0;
+      var isStandalone =
+        (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) ||
+        window.navigator.standalone === true;
+      var hasAppToken = false;
+      try { hasAppToken = localStorage.getItem('parkle_app_authorized') === '1'; } catch (_) {}
+      if (isTwa || isStandalone) {
+        try { localStorage.setItem('parkle_app_authorized', '1'); } catch (_) {}
+      }
+      if (!isLocal && !isTwa && !isStandalone && !hasAppToken) {
+        window.__PARKLE_BLOCKED__ = true;
+        document.documentElement.classList.add('external-blocked');
+      } else {
+        document.title = '파클 (Parkle)';
+      }
+    })();
+  </script>
+  <style>
+    html.external-blocked body { margin: 0; background: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    html.external-blocked .app-shell,
+    html.external-blocked .app-splash { display: none !important; }
+    .external-block-screen { display: none; }
+    html.external-blocked .external-block-screen {
+      display: flex;
+      min-height: 100dvh;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: #64748b;
+    }
+    .external-block-box h1 { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: #1e293b; }
+    .external-block-box p { margin: 0; font-size: 13px; color: #94a3b8; }
+  </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Shown ONLY to external web browsers (blocked) -->
+  <div class="external-block-screen" role="alert">
+    <div class="external-block-box">
+      <h1>접근이 제한된 페이지입니다</h1>
+      <p>허용된 전용 앱에서만 이용할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- Native-style App Launch Splash Screen -->
+  <div id="appSplash" class="app-splash" aria-hidden="true">
+    <div class="app-splash-inner">
+      <img src="/icons/icon-192.png?v=108" alt="Parkle" class="app-splash-icon" />
+      <div class="app-splash-title">Parkle</div>
+      <div class="app-splash-sub">주차 · 지도 · 카드</div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Hidden compatibility refs (blue top header removed) -->
+    <div style="display:none;">
+      <p id="syncStatusText"></p>
+      <strong id="statAvailable">-</strong>
+      <strong id="statFull">-</strong>
+      <strong id="statWatched">0</strong>
+    </div>
+
+    <!-- In-app Alert Toast Banner (disabled) -->
+    <div id="toastBanner" class="toast-banner hidden" style="display:none !important;" role="alert">
+      <div class="toast-icon">🔔</div>
+      <div class="toast-content">
+        <strong id="toastTitle">빈자리 알림</strong>
+        <p id="toastMessage"></p>
+      </div>
+      <button id="toastCloseBtn" class="toast-close" aria-label="닫기">✕</button>
+    </div>
+
+    <!-- Main Views -->
+    <main class="app-main">
+      <!-- TAB 1: 카카오맵 스타일 전체화면 지도 + 드래그 바텀시트 -->
+      <section id="tab-lots" class="tab-view active map-screen">
+        <!-- Fullscreen Map Canvas -->
+        <div class="map-stage">
+          <div id="parkingMap" class="parking-map"></div>
+
+          <!-- Parked Car Live Status Floating Pill (shown only when parked) -->
+          <button type="button" id="parkedCarPill" class="parked-car-pill hidden" title="내 차 주차 위치 보기">
+            <span>🚗</span>
+            <span id="parkedCarPillText">주차중 · 0분</span>
+          </button>
+
+          <!-- Floating Top Search & Center 'Search Here' Pill -->
+          <div class="map-floating-top">
+            <div class="dest-search-wrap" id="destSearchWrap">
+              <form id="destSearchForm" class="dest-search-row kakao-search-bar">
+                <button type="button" id="searchBackBtn" class="kakao-search-back hidden" aria-label="검색 닫기" title="뒤로가기">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"/>
+                    <polyline points="12 19 5 12 12 5"/>
+                  </svg>
+                </button>
+                <button type="submit" id="searchSubmitBtn" class="kakao-search-submit" aria-label="검색" title="검색">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7"/>
+                    <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+                  </svg>
+                </button>
+                <input id="destInput" type="search" placeholder="검색 / 직접입력" autocomplete="off" />
+                <button type="button" id="clearSearchBtn" class="kakao-search-icon-btn kakao-clear-btn hidden" aria-label="검색어 지우기" title="지우기">✕</button>
+                <button type="button" id="voiceSearchBtn" class="kakao-search-icon-btn kakao-voice-btn" aria-label="음성 검색" title="음성 검색">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="2" width="6" height="12" rx="3"/>
+                    <path d="M5 10a7 7 0 0 0 14 0"/>
+                    <line x1="12" y1="17" x2="12" y2="22"/>
+                    <line x1="8" y1="22" x2="16" y2="22"/>
+                  </svg>
+                </button>
+                <button type="button" id="myLocationBtn" class="gps-btn" style="display:none;" title="내 위치 주변 주차장 찾기">📍</button>
+              </form>
+              <div id="destSuggestions" class="dest-suggestions hidden"></div>
+            </div>
+
+            <div class="quick-dest-row" id="quickDestRow" style="display:none;"></div>
+
+            <div class="map-floating-controls center-only">
+              <button type="button" id="mapProviderBadge" class="map-provider-badge" style="display:none;">카카오맵</button>
+              <button type="button" id="filterSuwonPayBtn" class="pay-filter-pill pay-suwon">수원페이</button>
+              <button type="button" id="filterOnnuriBtn" class="pay-filter-pill pay-onnuri">온누리</button>
+              <button type="button" id="searchHereBtn" class="search-here-btn hidden">↻ 현 지도에서 검색</button>
+            </div>
+
+            <div id="activeFocusBar" class="active-focus-bar hidden" style="display:none !important;">
+              <span id="activeFocusText"></span>
+              <button type="button" id="saveMyLocBtn" class="focus-clear-btn"></button>
+              <button type="button" id="clearFocusBtn" class="focus-clear-btn"></button>
+            </div>
+          </div>
+
+          <!-- Floating Map Legend (shown when CCTV or Parking layer is ON) -->
+          <div id="mapLegendPill" class="map-legend-pill hidden"></div>
+
+          <!-- KakaoMap-style Draggable Bottom Sheet -->
+          <div id="lotBottomSheet" class="bottom-sheet sheet-collapsed" role="region" aria-label="주변 공영주차장 및 검색 목록">
+            <!-- Floating Public Parking ON/OFF Button above CCTV Button -->
+            <button type="button" id="toggleParkingBtn" class="map-parking-fab" title="공영주차장 표시 ON/OFF" aria-label="공영주차장 표시 토글">P</button>
+            <!-- Floating Parking Enforcement CCTV Toggle Button -->
+            <button type="button" id="toggleCctvBtn" class="map-cctv-fab" title="불법주정차 단속 CCTV 표시" aria-label="불법주정차 단속 CCTV 표시">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 7l-7 5 7 5V7z"/>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+              </svg>
+            </button>
+            <!-- Floating Refresh Button above My-Location Button -->
+            <button type="button" id="refreshBtn" class="map-refresh-fab" title="실시간 새로고침" aria-label="새로고침">↻</button>
+            <!-- Floating My-Location Button anchored to bottom-right of visible map -->
+            <button type="button" id="mapMyLocationBtn" class="map-gps-fab" title="내 위치로 바로 이동" aria-label="내 위치로 바로 이동">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="12" cy="12" r="7"/>
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
+                <line x1="12" y1="2" x2="12" y2="5"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+                <line x1="2" y1="12" x2="5" y2="12"/>
+                <line x1="19" y1="12" x2="22" y2="12"/>
+              </svg>
+            </button>
+            <div id="sheetHandleArea" class="sheet-handle-area">
+              <div class="sheet-grabber"></div>
+              <div class="sheet-head-row">
+                <div class="sheet-title-wrap">
+                  <strong id="listTitleText">공영주차장 꺼짐</strong>
+                  <span id="listCountText" class="sheet-count-pill">OFF</span>
+                </div>
+                <button type="button" id="sheetToggleBtn" class="sheet-toggle-btn" aria-label="목록 높이 전환">▲ 올리기</button>
+              </div>
+            </div>
+
+            <div class="sheet-body">
+              <div class="chip-row" id="districtChips" style="display:none;">
+                <button class="chip active" data-district="전체">전체</button>
+              </div>
+
+              <div class="filter-row" style="display:none;">
+                <select id="radiusSelect" class="radius-select hidden" aria-label="검색 반경">
+                  <option value="0.5" selected>500m 이내</option>
+                </select>
+                <input type="checkbox" id="filterAvailableOnly" />
+                <input type="checkbox" id="filterFirstHourFree" />
+                <input type="checkbox" id="filterEv" />
+              </div>
+
+              <div id="lotList" class="lot-list">
+                <div class="empty-state">우측 <b>P</b> 버튼을 켜면 주변 공영주차장이 표시됩니다.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 요금 계산기 -->
+      <section id="tab-calc" class="tab-view">
+        <div class="subpage-header">
+          <button type="button" id="calcBackToMapBtn" class="subpage-back-btn">← 지도로</button>
+          <span class="subpage-title">주차 · 내 차 위치</span>
+        </div>
+
+        <!-- Parked Car Location & Live Timer Card -->
+        <div class="card parked-car-card" id="parkedCarCard" style="margin-bottom:12px;">
+          <div id="parkedCarEmpty">
+            <div class="card-title-row" style="margin-bottom:8px;">
+              <h2>🚗 내 차 주차 기록</h2>
+              <span class="badge badge-blue">위치 · 타이머</span>
+            </div>
+            <div class="parked-input-row">
+              <input id="parkedSpotInput" type="text" placeholder="층/구역 메모 (예: B2 C-14, 3층)" autocomplete="off" />
+              <button type="button" id="saveParkedCarBtn" class="btn-primary parked-save-btn">📍 여기 주차</button>
+            </div>
+          </div>
+          <div id="parkedCarActive" class="hidden">
+            <div class="card-title-row" style="margin-bottom:6px;">
+              <h2>🚗 주차 진행 중</h2>
+              <span id="parkedElapsedBadge" class="badge badge-green">0분 경과</span>
+            </div>
+            <div class="parked-meta-box">
+              <div><strong id="parkedSpotLabel">메모 없음</strong> · <span id="parkedTimeLabel">00:00 입차</span></div>
+              <div id="parkedEstFeeLabel" class="parked-est-fee">예상 공영주차 요금 계산 중...</div>
+            </div>
+            <div class="lot-actions three-col" style="margin-top:8px;">
+              <button type="button" id="focusParkedCarBtn" class="lot-btn">🗺️ 지도 위치</button>
+              <a id="navParkedCarBtn" class="lot-btn" href="#" target="_blank" rel="noopener">🧭 길찾기</a>
+              <button type="button" id="clearParkedCarBtn" class="lot-btn parked-exit-btn">출차 완료</button>
+            </div>
+            <a class="suwon-pay-portal-inline" href="https://parking.suwonudc.co.kr" target="_blank" rel="noopener noreferrer">
+              <span>💳 수원시 주차요금 사전정산 · 결제</span>
+              <span class="portal-arrow">↗</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Suwon City Public Parking Fee Settlement Portal Card -->
+        <a class="card suwon-pay-portal-card" href="https://parking.suwonudc.co.kr" target="_blank" rel="noopener noreferrer" style="margin-bottom:12px;">
+          <div class="suwon-pay-portal-left">
+            <div class="suwon-pay-portal-icon">💳</div>
+            <div>
+              <div class="suwon-pay-portal-title">수원시 주차요금 정산 · 미납결제</div>
+              <div class="suwon-pay-portal-sub">수원도시공사 통합주차포탈 (사전정산 바로가기)</div>
+            </div>
+          </div>
+          <span class="suwon-pay-portal-go">이동 ↗</span>
+        </a>
+
+        <!-- Live Fee Result Receipt (Top) -->
+        <div class="receipt-card" id="calcReceipt" style="margin-bottom:12px;">
+          <div class="receipt-header">
+            <span id="receiptLotName">수원시 공영주차장 2급지 기준</span>
+            <span id="receiptTierBadge" class="badge badge-blue">2급지</span>
+          </div>
+          <div class="receipt-price-row">
+            <strong id="receiptFinalFee">0원</strong>
+            <span id="receiptSavedBadge" class="saved-badge hidden">-0원 할인</span>
+          </div>
+          <div class="receipt-divider"></div>
+          <dl class="receipt-details">
+            <div><dt>일반 요금</dt><dd id="receiptNormalFee">0원</dd></div>
+            <div><dt>적용 구분</dt><dd id="receiptDiscountName">할인</dd></div>
+            <div><dt>요금 단가</dt><dd id="receiptRateInfo">10분당 300원 · 1일 최대 7,000원</dd></div>
+          </dl>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2>요금 계산기</h2>
+            <span class="badge badge-purple">일반 · 할인</span>
+          </div>
+
+          <div class="form-group">
+            <label for="calcLotSelect">주차장 선택 (지도에서 선택 시 자동 연동)</label>
+            <select id="calcLotSelect" class="select-input">
+              <option value="">수원시 2급지 대표 요율 기준 (주차장 미선택)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <div class="label-between">
+              <label for="calcMinutesSlider">예상 주차 시간</label>
+              <strong id="calcDurationLabel" class="highlight-text">3시간</strong>
+            </div>
+            <input id="calcMinutesSlider" type="range" min="10" max="1440" step="10" value="180" class="range-slider" />
+            <div class="preset-btns">
+              <button type="button" class="preset-btn" data-min="30">30분</button>
+              <button type="button" class="preset-btn" data-min="60">1시간</button>
+              <button type="button" class="preset-btn" data-min="120">2시간</button>
+              <button type="button" class="preset-btn active" data-min="180">3시간</button>
+              <button type="button" class="preset-btn" data-min="300">5시간</button>
+              <button type="button" class="preset-btn" data-min="1440">종일(24h)</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label>요금 구분</label>
+            <div id="discountGrid" class="discount-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 즐겨찾기 -->
+      <section id="tab-favs" class="tab-view">
+        <div class="section-header" style="margin-top:4px;">
+          <h3>⭐ 즐겨찾기</h3>
+          <span id="favCountLabel" class="hint-small">0곳</span>
+        </div>
+        <div id="favList" class="watched-list"></div>
+      </section>
+
+      <!-- TAB 4: 카드 (온라인 추천 / 내 카드 혜택) -->
+      <section id="tab-cards" class="tab-view">
+        <div class="toss-seg-bar" role="tablist" aria-label="카드 메뉴">
+          <button type="button" class="toss-seg-btn active" data-card-sub="online">온라인 추천</button>
+          <button type="button" class="toss-seg-btn" data-card-sub="benefits">내 카드 혜택</button>
+        </div>
+
+        <div id="cardSubOnline" class="card-sub-pane active">
+          <div class="online-search-box">
+            <span>🔍</span>
+            <input id="onlineSiteInput" type="text" placeholder="검색 / 직접입력" autocomplete="off" />
+            <button type="button" id="clearOnlineSearchBtn" class="kakao-search-icon-btn kakao-clear-btn hidden" aria-label="검색어 지우기" title="지우기">✕</button>
+          </div>
+
+          <div class="online-amount-bar">
+            <span class="online-amount-ico">💰</span>
+            <input id="onlineAmountInput" type="number" inputmode="numeric" min="0" step="1000" placeholder="결제금액 입력 시 실할인액 비교 (원)" />
+            <div class="online-amount-presets">
+              <button type="button" data-amt="10000">1만</button>
+              <button type="button" data-amt="50000">5만</button>
+              <button type="button" data-amt="100000">10만</button>
+            </div>
+          </div>
+
+          <div id="onlineCatChips" class="online-cat-chips">
+            <button type="button" class="online-chip active" data-ocat="전체">전체</button>
+            <button type="button" class="online-chip" data-ocat="쇼핑">쇼핑</button>
+            <button type="button" class="online-chip" data-ocat="패션">패션</button>
+            <button type="button" class="online-chip" data-ocat="배달·생활">배달·생활</button>
+            <button type="button" class="online-chip" data-ocat="구독·AI">구독·AI</button>
+            <button type="button" class="online-chip" data-ocat="여행·직구">여행·직구</button>
+          </div>
+
+          <div id="onlineCardList" class="online-card-list"></div>
+        </div>
+
+        <div id="cardSubBenefits" class="card-sub-pane hidden">
+          <div class="online-search-box">
+            <span>🔍</span>
+            <input id="benefitSearchInput" type="text" placeholder="검색 / 직접입력" autocomplete="off" />
+            <button type="button" id="clearBenefitSearchBtn" class="kakao-search-icon-btn kakao-clear-btn hidden" aria-label="검색어 지우기" title="지우기">✕</button>
+          </div>
+          <div id="benefitQuickChips" class="online-cat-chips">
+            <button type="button" class="online-chip" data-bkw="발렛">🚗 발렛</button>
+            <button type="button" class="online-chip" data-bkw="라운지">✈️ 라운지</button>
+            <button type="button" class="online-chip" data-bkw="바우처">🎁 바우처</button>
+            <button type="button" class="online-chip" data-bkw="레스토랑">🍽️ 레스토랑</button>
+            <button type="button" class="online-chip" data-bkw="카페">☕ 카페</button>
+            <button type="button" class="online-chip" data-bkw="쇼핑">🛍️ 쇼핑</button>
+            <button type="button" class="online-chip" data-bkw="공항">🛫 공항</button>
+            <button type="button" class="online-chip" data-bkw="호텔">🏨 호텔</button>
+          </div>
+          <div id="myCardBenefitsList" class="my-card-list"></div>
+          <div class="vault-subtle-entry-wrap">
+            <button type="button" id="openVaultBtn" class="vault-subtle-entry">카드 관리</button>
+          </div>
+        </div>
+
+        <div id="cardSubVault" class="card-sub-pane hidden"></div>
+      </section>
+    </main>
+
+    <!-- PWA Install Guide Modal (for iOS / manual install) -->
+    <div id="installModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>📲 앱으로 설치하기 (PWA)</h3>
+          <button type="button" id="closeInstallModalBtn" class="modal-close">✕</button>
+        </div>
+        <p class="modal-desc">앱스토어 없이 홈 화면에 바로 설치해 일반 앱처럼 전체화면으로 사용할 수 있습니다.</p>
+        <div class="install-guide-box">
+          <strong>🤖 안드로이드 · PC 크롬 / 엣지</strong>
+          <p>주소창 오른쪽 <b>설치 아이콘</b> 또는 브라우저 메뉴(⋮) → <b>앱 설치 / 홈 화면에 추가</b>를 눌러주세요.</p>
+        </div>
+        <div class="install-guide-box">
+          <strong>🍎 아이폰 · 아이패드 (Safari)</strong>
+          <p>하단 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b>를 선택하면 앱 아이콘이 생성됩니다.</p>
+        </div>
+        <button type="button" id="confirmInstallModalBtn" class="btn-primary full-width" style="margin-top:10px;">확인</button>
+      </div>
+    </div>
+
+    <!-- Bottom Double-Back Exit Toast -->
+    <div id="backExitToast" class="back-exit-toast hidden" role="status" aria-live="polite">
+      뒤로가기 버튼을 한 번 더 누르면 종료됩니다.
+    </div>
+
+    <!-- Bottom-Left Icon-Only White PWA Download Button -->
+    <button type="button" id="installPwaBtn" class="install-fab-left" aria-label="앱 다운로드" title="앱 다운로드">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+    </button>
+
+    <!-- KakaoMap-style Icon-Only Floating Oval Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="하단 메뉴">
+      <button class="nav-item active" data-tab="lots" aria-label="지도" title="지도">
+        <svg class="nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+          <line x1="8" y1="2" x2="8" y2="18"/>
+          <line x1="16" y1="6" x2="16" y2="22"/>
+        </svg>
+      </button>
+      <button class="nav-item" data-tab="favs" aria-label="즐겨찾기" title="즐겨찾기">
+        <svg class="nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+      </button>
+      <button class="nav-item" data-tab="calc" aria-label="주차 요금" title="주차 요금">
+        <svg class="nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="4"/>
+          <path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>
+        </svg>
+      </button>
+      <button class="nav-item" data-tab="cards" aria-label="카드 혜택" title="카드 혜택">
+        <svg class="nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2.5"/>
+          <line x1="2" y1="10" x2="22" y2="10"/>
+        </svg>
+      </button>
+    </nav>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/staticData.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
