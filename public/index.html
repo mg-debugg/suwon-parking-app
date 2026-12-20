@@ -31,7 +31,8 @@
   </script>
   <style>
     html.external-blocked body { margin: 0; background: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-    html.external-blocked .app-shell { display: none !important; }
+    html.external-blocked .app-shell,
+    html.external-blocked .app-splash { display: none !important; }
     .external-block-screen { display: none; }
     html.external-blocked .external-block-screen {
       display: flex;
@@ -56,6 +57,32 @@
       <p>허용된 전용 앱에서만 이용할 수 있습니다.</p>
     </div>
   </div>
+
+  <!-- Native-style App Launch Splash Screen -->
+  <div id="appSplash" class="app-splash" aria-hidden="true">
+    <div class="app-splash-inner">
+      <img src="/icons/icon-192.png?v=108" alt="Parkle" class="app-splash-icon" />
+      <div class="app-splash-title">Parkle</div>
+      <div class="app-splash-sub">주차 · 지도 · 카드</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      function hideSplash() {
+        var el = document.getElementById('appSplash');
+        if (!el || el.dataset.hiding) return;
+        el.dataset.hiding = '1';
+        el.classList.add('fade-out');
+        setTimeout(function () { if (el && el.parentNode) el.parentNode.removeChild(el); }, 380);
+      }
+      window.__hideAppSplash = hideSplash;
+      setTimeout(hideSplash, 700);
+      setTimeout(function () {
+        var el = document.getElementById('appSplash');
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      }, 1500);
+    })();
+  </script>
 
   <div class="app-shell">
     <!-- Hidden compatibility refs (blue top header removed) -->

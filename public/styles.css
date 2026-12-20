@@ -3478,3 +3478,62 @@ body.is-native-app .install-fab-left {
   font-size: 14px;
   font-weight: 800;
 }
+
+/* ===== Native App Splash Screen ===== */
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f7ff 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.34s ease, transform 0.34s ease;
+}
+
+.app-splash.fade-out {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.app-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: splashPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.app-splash-icon {
+  width: 78px;
+  height: 78px;
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(49, 130, 246, 0.28);
+  margin-bottom: 16px;
+}
+
+.app-splash-title {
+  font-size: 23px;
+  font-weight: 800;
+  color: #191f28;
+  letter-spacing: -0.03em;
+}
+
+.app-splash-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #8b95a1;
+  letter-spacing: 0.04em;
+}
+
+@keyframes splashPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

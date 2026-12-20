@@ -5609,6 +5609,19 @@ function initParkedCarFeature() {
     String(document.referrer || '').startsWith('android-app://');
   if (isNativeApp) document.body.classList.add('is-native-app');
 
+  // Dismiss sleek launch splash screen cleanly
+  if (typeof window.__hideAppSplash === 'function') {
+    setTimeout(window.__hideAppSplash, 550);
+  } else {
+    const splash = $('appSplash');
+    if (splash) {
+      setTimeout(() => {
+        splash.classList.add('fade-out');
+        setTimeout(() => splash.remove(), 380);
+      }, 550);
+    }
+  }
+
   initPwaSupport();
   initBackButtonExitGuard();
   initEvents();
