@@ -5608,15 +5608,6 @@ function initParkedCarFeature() {
     String(document.referrer || '').startsWith('android-app://');
   if (isNativeApp) document.body.classList.add('is-native-app');
 
-  // Dismiss sleek native launch splash screen
-  const splash = $('appSplash');
-  if (splash) {
-    setTimeout(() => {
-      splash.classList.add('fade-out');
-      setTimeout(() => splash.remove(), 380);
-    }, 620);
-  }
-
   initPwaSupport();
   initBackButtonExitGuard();
   initEvents();
