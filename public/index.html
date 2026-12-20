@@ -46,7 +46,7 @@
     .external-block-box h1 { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: #1e293b; }
     .external-block-box p { margin: 0; font-size: 13px; color: #94a3b8; }
   </style>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -464,7 +464,7 @@
     </nav>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="/staticData.js"></script>
   <script src="/app.js"></script>
 </body>

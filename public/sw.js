@@ -1,4 +1,4 @@
-const CACHE_NAME = 'public-parking-pwa-v114';
+const CACHE_NAME = 'public-parking-pwa-v115';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -26,23 +26,41 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+function fetchWithTimeout(req, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+    fetch(req)
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Network-first for API calls and external map tiles/SDKs
+  // Let browser handle external origins and API calls directly
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
     return;
   }
 
+  // Network-first with 2.5s timeout so slow mobile networks never freeze app launch
   event.respondWith(
-    fetch(req)
+    fetchWithTimeout(req, 2500)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req).then((cached) => cached || fetch(req)))
   );
 });
