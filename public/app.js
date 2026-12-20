@@ -3041,12 +3041,13 @@ async function showMultiSearchPinsOnMap(results, queryLabel) {
   setBottomSheetSnap('collapsed');
   setSearchHereVisible(true, false);
 
-  if (bounds && results.length > 0 && kakaoMap) {
-    if (results.length === 1) {
-      kakaoMap.setLevel(4);
-      kakaoMap.setCenter(new window.kakao.maps.LatLng(results[0].lat, results[0].lng));
-    } else {
-      kakaoMap.setBounds(bounds);
+  if (results.length > 0 && kakaoMap) {
+    // Always focus on the nearest top result instead of zooming out to a nationwide map
+    const nearest = results[0];
+    kakaoMap.setLevel(4);
+    kakaoMap.setCenter(new window.kakao.maps.LatLng(nearest.lat, nearest.lng));
+    if (kakaoPayShopOverlays[0] && typeof kakaoPayShopOverlays[0].setZIndex === 'function') {
+      kakaoPayShopOverlays[0].setZIndex(60);
     }
   }
 }
