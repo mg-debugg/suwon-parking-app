@@ -465,24 +465,25 @@ const ONNURI_EXCLUDED_BRAND_RE = /스타벅스|이마트(?!24)|홈플러스|롯�
 // Common nationwide franchise brands (name-only matches outside actual traditional markets cause false positives)
 const ONNURI_FRANCHISE_RE = /^(씨유|지에스25|세븐일레븐|이마트24|미니스톱|메가커피|컴포즈|이디야|빽다방|투썸|할리스|폴바셋|엔제리너스|탐앤탐스|공차|설빙|파리바게뜨|뚜레쥬르|배스킨라빈스|던킨|올리브영|다이소|맥도날드|버거킹|롯데리아|케이에프씨|써브웨이|맘스터치|비에이치씨|비비큐|교촌치킨|굽네치킨|네네치킨|처갓집|노랑통닭|푸라닭|본죽|한솥|도미노피자|피자헛|파파존스|미스터피자|김밥천국|역전할머니맥주|신전떡볶이|엽기떡볶이)/;
 
-// Official Suwon Onnuri-eligible zones (traditional markets, shopping districts, alley shopping districts)
+// Official Suwon Onnuri traditional market core footprints (tight radius so neighboring streets like 향교로 are NOT falsely flagged)
 const SUWON_ONNURI_ZONES = [
-  { name: '팔달문·남문시장권', lat: 37.2775, lng: 127.0185, r: 650 },
-  { name: '매산시장·수원역로데오', lat: 37.2665, lng: 127.0018, r: 450 },
-  { name: '화서시장', lat: 37.2830, lng: 126.9935, r: 350 },
-  { name: '권선종합시장', lat: 37.2546, lng: 127.0209, r: 350 },
-  { name: '구매탄시장', lat: 37.2708, lng: 127.0432, r: 350 },
-  { name: '정자시장', lat: 37.2966, lng: 126.9964, r: 350 },
-  { name: '조원시장', lat: 37.3025, lng: 127.0110, r: 350 },
-  { name: '북수원시장(파장)', lat: 37.3075, lng: 126.9922, r: 350 },
-  { name: '반딧불이연무시장', lat: 37.2925, lng: 127.0265, r: 350 },
-  { name: '세류시장', lat: 37.2512, lng: 127.0135, r: 350 },
-  { name: '행궁동상점가', lat: 37.2840, lng: 127.0155, r: 400 },
-  { name: '율전동·성대역상점가', lat: 37.2995, lng: 126.9715, r: 380 },
-  { name: '천천동먹거리촌', lat: 37.2952, lng: 126.9765, r: 320 },
-  { name: '호매실·금곡상점가', lat: 37.2740, lng: 126.9535, r: 350 },
-  { name: '영통중심상점가', lat: 37.2525, lng: 127.0735, r: 350 },
-  { name: '인계동·나혜석상점가', lat: 37.2632, lng: 127.0338, r: 350 }
+  { name: '지동시장', lat: 37.2779, lng: 127.0189, r: 120 },
+  { name: '못골종합시장', lat: 37.2772, lng: 127.0205, r: 120 },
+  { name: '영동시장', lat: 37.2768, lng: 127.0187, r: 110 },
+  { name: '미나리광시장', lat: 37.2784, lng: 127.0202, r: 100 },
+  { name: '팔달문시장', lat: 37.2774, lng: 127.0168, r: 110 },
+  { name: '남문로데오시장', lat: 37.2756, lng: 127.0161, r: 110 },
+  { name: '구천동공구시장', lat: 37.2747, lng: 127.0182, r: 110 },
+  { name: '매산시장', lat: 37.2669, lng: 127.0016, r: 110 },
+  { name: '수원역전시장', lat: 37.2654, lng: 127.0012, r: 100 },
+  { name: '화서시장', lat: 37.2830, lng: 126.9935, r: 120 },
+  { name: '권선종합시장', lat: 37.2546, lng: 127.0209, r: 130 },
+  { name: '구매탄시장', lat: 37.2708, lng: 127.0432, r: 120 },
+  { name: '정자시장', lat: 37.2966, lng: 126.9964, r: 120 },
+  { name: '조원시장', lat: 37.3025, lng: 127.0110, r: 120 },
+  { name: '북수원시장(파장)', lat: 37.3075, lng: 126.9922, r: 120 },
+  { name: '반딧불이연무시장', lat: 37.2925, lng: 127.0265, r: 120 },
+  { name: '세류시장', lat: 37.2512, lng: 127.0135, r: 110 }
 ];
 
 function calcMetersFast(lat1, lng1, lat2, lng2) {
@@ -493,14 +494,14 @@ function calcMetersFast(lat1, lng1, lat2, lng2) {
 
 function isInSuwonOnnuriZone(address, opts, strictRadius) {
   const fullAddr = `${address || ''} ${(opts && opts.lotAddress) || ''}`;
-  if (/시장|상점가|지하상가|로데오|공구상가|패션1번가|못골|지동|영동시장|미나리광/.test(fullAddr)) {
+  if (/전통시장|시장|상점가|지하상가|로데오거리|공구상가|패션1번가|못골시장|지동시장|영동시장|미나리광|매산시장|화서시장|권선시장|정자시장|조원시장|구매탄시장|연무시장|파장시장|세류시장|북수원시장/.test(fullAddr)) {
     return true;
   }
   const lat = opts && Number(opts.lat);
   const lng = opts && Number(opts.lng);
   if (Number.isFinite(lat) && Number.isFinite(lng) && lat > 30 && lng > 120) {
     for (const z of SUWON_ONNURI_ZONES) {
-      const limit = strictRadius ? Math.min(z.r, 250) : z.r;
+      const limit = strictRadius ? Math.min(z.r, 90) : z.r;
       if (calcMetersFast(lat, lng, z.lat, z.lng) <= limit) return true;
     }
   }
@@ -3176,15 +3177,16 @@ async function searchDestination(queryText, autoPickFirst = false) {
 
     results = Array.from(byId.values())
       .sort((a, b) => {
-        // 1. Exact brand/word-boundary matches (e.g. "이마트 수원점") always rank ahead of partial prefix matches (e.g. "이마트24")
-        if (a.matchTier !== b.matchTier) return a.matchTier - b.matchTier;
-        // 2. Within exact brand matches, sort by nearest distance from current map center (so nearest "이마트 수원점" is #1!)
-        if (a.matchTier <= 2) {
+        // Group exact name & exact-keyword+branch matches (tier 0~2) together and sort strictly by nearest distance!
+        const aExact = a.matchTier <= 2 ? 0 : 1;
+        const bExact = b.matchTier <= 2 ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
+        if (aExact === 0) {
           return (a.distanceMeters ?? 99999999) - (b.distanceMeters ?? 99999999);
         }
-        // 3. For other matches, balance Kakao accuracy rank and distance
-        const aScore = (a.distanceMeters ?? 99999999) + a.accRank * 180;
-        const bScore = (b.distanceMeters ?? 99999999) + b.accRank * 180;
+        // For partial matches, strongly favor nearest distance
+        const aScore = (a.distanceMeters ?? 99999999) + a.accRank * 120;
+        const bScore = (b.distanceMeters ?? 99999999) + b.accRank * 120;
         return aScore - bScore;
       })
       .slice(0, 12);
@@ -3237,12 +3239,15 @@ async function searchDestination(queryText, autoPickFirst = false) {
 
   if (autoPickFirst) {
     box.classList.add('hidden');
-    // When user clicks '검색' / presses Enter: hide dropdown, collapse bottom sheet, and plot ALL matching places on the map!
-    if (results.length > 1) {
-      await showMultiSearchPinsOnMap(results, q);
+    // Always focus the nearest result on the map (never zoom out nationwide); show only nearby pins within 5km
+    const top = results[0];
+    const nearby = results.filter(
+      (r) => calcMetersFast(top.lat, top.lng, r.lat, r.lng) <= 5000
+    );
+    if (nearby.length > 1) {
+      await showMultiSearchPinsOnMap(nearby, q);
       return;
     }
-    const top = results[0];
     clearPayShopMarkers();
     state.placeResults = [top];
     state.lastSearchQuery = top.name;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'public-parking-pwa-v113';
+const CACHE_NAME = 'public-parking-pwa-v114';
 const APP_SHELL = [
   '/',
   '/index.html',
