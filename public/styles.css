@@ -32,6 +32,7 @@ html, body {
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   line-height: 1.45;
+  overscroll-behavior-y: none;
 }
 
 .app-shell {
@@ -297,6 +298,7 @@ html, body {
   box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.22);
   padding: 18px 14px calc(86px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   z-index: 32;
   transform: translate(-50%, 108%);
@@ -314,6 +316,7 @@ html, body {
   border-radius: 999px;
   background: #cbd5e1;
   margin: -6px auto 12px;
+  cursor: grab;
 }
 
 #tab-favs.tab-view.active,
@@ -321,6 +324,13 @@ html, body {
 #tab-cards.tab-view.active {
   transform: translate(-50%, 0);
   pointer-events: auto;
+}
+
+#tab-favs.tab-view.sub-tab-dragging,
+#tab-calc.tab-view.sub-tab-dragging,
+#tab-cards.tab-view.sub-tab-dragging {
+  transition: none !important;
+  will-change: transform;
 }
 
 /* Search & Filters */

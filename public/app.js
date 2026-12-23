@@ -1758,7 +1758,10 @@ function toggleWatch(lotId) {
 
 function switchTab(tabName) {
   document.querySelectorAll('.tab-view').forEach((el) => {
-    if (el.id !== 'tab-lots') el.classList.remove('active');
+    if (el.id !== 'tab-lots') {
+      el.classList.remove('active', 'sub-tab-dragging');
+      el.style.transform = '';
+    }
   });
   document.querySelectorAll('.nav-item').forEach((el) => el.classList.remove('active'));
   const targetNav = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
@@ -1776,6 +1779,7 @@ function switchTab(tabName) {
     const targetView = $(`tab-${tabName}`);
     if (targetView) {
       targetView.scrollTop = 0;
+      targetView.style.transform = '';
       targetView.classList.add('active');
     }
   }
@@ -4337,7 +4341,122 @@ async function loadApiConfig() {
   return { kakaoJsKey: fallbackKey, hasKakaoKey: Boolean(fallbackKey) };
 }
 
+function initSubTabPullToClose() {
+  const sheetIds = ['tab-favs', 'tab-calc', 'tab-cards'];
+  sheetIds.forEach((id) => {
+    const sheet = $(id);
+    if (!sheet) return;
+
+    let tracking = false;
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let lastDy = 0;
+    let startTime = 0;
+    let fromHandleZone = false;
+
+    const isBlockedTarget = (target) =>
+      Boolean(
+        target.closest('input[type="range"]') ||
+        target.closest('select') ||
+        target.closest('[data-card-drag-handle]') ||
+        target.closest('.toss-card-box.reordering')
+      );
+
+    const startTrack = (clientX, clientY, target) => {
+      if (!sheet.classList.contains('active')) return;
+      if (isBlockedTarget(target)) return;
+      const rect = sheet.getBoundingClientRect();
+      fromHandleZone = clientY - rect.top <= 44;
+      if (!fromHandleZone && sheet.scrollTop > 0) return;
+
+      tracking = true;
+      dragging = false;
+      startX = clientX;
+      startY = clientY;
+      lastDy = 0;
+      startTime = Date.now();
+    };
+
+    const moveTrack = (clientX, clientY, e) => {
+      if (!tracking) return;
+      const dy = clientY - startY;
+      const dx = clientX - startX;
+
+      if (!dragging) {
+        if (sheet.querySelector('.toss-card-box.reordering')) {
+          tracking = false;
+          return;
+        }
+        // Cancel if user scrolled up (moving finger up) or scrolled content
+        if (dy < -8 || (!fromHandleZone && sheet.scrollTop > 0)) {
+          tracking = false;
+          return;
+        }
+        // Wait for clear vertical downward drag
+        if (dy > 10 && Math.abs(dy) > Math.abs(dx) * 1.1) {
+          dragging = true;
+          sheet.classList.add('sub-tab-dragging');
+        } else {
+          return;
+        }
+      }
+
+      if (e && e.cancelable) e.preventDefault();
+      lastDy = Math.max(0, dy);
+      sheet.style.transform = `translate(-50%, ${lastDy}px)`;
+    };
+
+    const endTrack = () => {
+      if (!tracking && !dragging) return;
+      tracking = false;
+      if (!dragging) return;
+      dragging = false;
+
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const shouldClose = lastDy > 95 || (lastDy > 45 && elapsed < 260);
+      sheet.classList.remove('sub-tab-dragging');
+      sheet.style.transform = '';
+      if (shouldClose) {
+        switchTab('lots');
+      }
+    };
+
+    sheet.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      startTrack(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    }, { passive: true });
+
+    sheet.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      moveTrack(e.touches[0].clientX, e.touches[0].clientY, e);
+    }, { passive: false });
+
+    sheet.addEventListener('touchend', endTrack);
+    sheet.addEventListener('touchcancel', endTrack);
+
+    // Desktop mouse support on the top handle bar zone
+    sheet.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      const rect = sheet.getBoundingClientRect();
+      if (e.clientY - rect.top > 30) return;
+      startTrack(e.clientX, e.clientY, e.target);
+      if (!tracking) return;
+      const onMouseMove = (me) => moveTrack(me.clientX, me.clientY, me);
+      const onMouseUp = () => {
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+        endTrack();
+      };
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
+    });
+  });
+}
+
 function initEvents() {
+  initSubTabPullToClose();
+
   // Bottom Nav (re-clicking active tab returns to list / map cleanly)
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => {
