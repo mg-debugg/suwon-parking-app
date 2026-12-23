@@ -690,6 +690,7 @@ const USER_OWNED_CARDS = {
   opus: { name: '우리 오퍼스블루', color: '#1d4ed8' },
   amexGold2: { name: '현대 아멕스골드2', color: '#b45309' },
   the1Sky: { name: '삼성 더원 스카이패스', color: '#0369a1' },
+  aceBlue: { name: '신한 에이스 블루라벨', color: '#172554' },
   haru: { name: '신한 하루', color: '#4f46e5' }
 };
 
@@ -712,9 +713,25 @@ function recommendBestCards(place, isSuwonPay, isOnnuri) {
     pushRec('suwonpay', '6~10% 인센티브 (가맹점)');
   }
 
+  // 2-1. Medical / Hospital (동물병원 제외) -> Shinhan The ACE BLUE LABEL 10% discount
+  if (/병원|의원|치과|한의원|보건소|HP8/i.test(txt) && !/동물병원/i.test(txt)) {
+    pushRec('aceBlue', '의료업종 10% 할인 (월3만·연20만)');
+  }
+
+  // 2-2. JDC Duty Free -> Shinhan The ACE BLUE LABEL 8% discount
+  if (/jdc.*면세|제주.*면세/i.test(txt)) {
+    pushRec('aceBlue', 'JDC 면세점 8% 할인 (월 최대 3.2만)');
+  }
+
   // 3. Outback special: Hyundai Amex Gold2 Be My Guest (6만↑ 3만 할인) + Woori OPUS Blue (10%)
   if (/아웃백|outback/i.test(txt)) {
     pushRec('amexGold2', '6만↑ 3만원 할인 (월1·연3 · 실물)');
+    pushRec('opus', '10% 할인 (1만원↑ 결제 시)');
+  }
+
+  // 3-1. Paul Bassett -> Shinhan The ACE BLUE LABEL (4,900원↑ 월2회 할인) + Woori OPUS Blue (1만원↑ 10%)
+  if (/폴바셋|paul\s*bassett/i.test(txt)) {
+    pushRec('aceBlue', '4,900원↑ 월 2회 할인 (월 1.14만)');
     pushRec('opus', '10% 할인 (1만원↑ 결제 시)');
   }
 
@@ -727,6 +744,11 @@ function recommendBestCards(place, isSuwonPay, isOnnuri) {
   if (/호텔|리조트|골프|면세점|항공|여행사/i.test(txt)) {
     pushRec('amexGold2', '1,000원당 3 MR (5대 특화)');
     pushRec('opus', '특별 3% 포인트 적립');
+  }
+
+  // 5. GS Caltex -> Shinhan The ACE BLUE LABEL 3% point + mileage
+  if (/gs칼텍스|gs\s*caltex/i.test(txt)) {
+    pushRec('aceBlue', 'GS칼텍스 3% 적립 + 마일리지');
   }
 
   // 5. Department store / Outlet / Hypermarket / Gas station -> OPUS Blue 3% + Samsung THE 1 2마일
@@ -919,6 +941,43 @@ const MY_CARD_BENEFITS = [
     extraKw: '아멕스 amex 플래티넘 엘리트 발렛 발레파킹 대한항공 마일리지 스카이패스 인천공항 라운지 기프트 바우처 스타벅스 카페 쇼핑 백화점 편의점 주유 택시 호텔 뷔페 레스토랑'
   },
   {
+    id: 'aceBlue',
+    name: '신한 The ACE BLUE LABEL',
+    network: 'VISA Infinite',
+    plateText: 'ACE',
+    gradient: 'linear-gradient(135deg, #0f172a, #1e3a8a)',
+    meta: '연회비 70.5만 · 전월 30만 · VISA Infinite',
+    tags: ['의료 10%', '기프트 연1회', 'PP 라운지', '발렛 월5회'],
+    pay: [
+      ['병원·치과·한의원·보건소 (동물병원 제외)', '10% 할인 (월3만·연20만)', true],
+      ['폴바셋 (4,900원↑ · 지정매장 현장)', '월 2회 할인 (월 1.14만)', true],
+      ['GS칼텍스 주유 (월 30만 · LPG 제외)', '3% 마이신한포인트', true],
+      ['제주 JDC 면세점 (전월 30/60만)', '8% 할인 (월 8천/3.2만)', true],
+      ['특급호텔·해외·면세·골프 (오프라인)', '1% 특별 적립', true],
+      ['국내외 마일리지 (대한 1,500원 / 아시아나 1,000원)', '1마일 적립', false],
+      ['분기 1천만원 이상 이용 시 보너스', '25,000P 적립', false]
+    ],
+    perks: [
+      ['Gift Option', '연 1회 (호텔멤버십·동반자항공·해외호텔2박)'],
+      ['Premium Box', '월1·연3회 (클럽라운지·스파10만·골프공)'],
+      ['공항 라운지', 'PP/LKP 본인 무료 · VISA 라운지 연3회'],
+      ['공항 발렛', '인천(T1·T2)·김포공항 월 3회'],
+      ['호텔 발렛', '국내 특급호텔 통합 월 5회 (2~3시간)']
+    ],
+    valetHotels: [
+      '인천공항 제1터미널', '인천공항 제2터미널', '김포공항 국내선',
+      '서울신라호텔', '그랜드 인터컨티넨탈 파르나스', '페어몬트 앰배서더 서울', '안다즈 서울 강남',
+      '콘래드 서울', '그랜드 하얏트 서울', '반얀트리 서울', 'JW 메리어트 서울', 'JW 메리어트 동대문',
+      '그랜드 워커힐 서울', '비스타 워커힐 서울', '더 플라자', '레스케이프 명동', '몬드리안 이태원',
+      '호텔 나루 엠갤러리', '앰배서더 풀만', '노보텔 강남', '노보텔 동대문', '서울드래곤시티',
+      '오크우드 코엑스', '메이필드 호텔', '코트야드 타임스퀘어', '스위스 그랜드', '서울가든호텔',
+      '글래드 강남 코엑스', '메리어트 이그제큐티브 아파트먼트 서울', 'AC호텔 바이 메리어트 서울 강남',
+      '그랜드 하얏트 인천', '파라다이스 부산', '롯데호텔 부산', '파크 하얏트 부산',
+      '그랜드 머큐어 창원', '대구 메리어트', '인터불고 대구', '힐튼 경주'
+    ],
+    extraKw: '신한 에이스 블루라벨 비자 인피니트 visa infinite 발렛 발레파킹 인천공항 김포공항 라운지 pp priority pass 라운지키 마티나 스카이허브 기프트 바우처 프리미엄박스 클럽라운지 스파 골프 골프공 병원 의료 치과 한의원 폴바셋 카페 커피 gs칼텍스 주유 jdc 면세점 호텔 대한항공 아시아나 마일리지'
+  },
+  {
     id: 'mgs',
     name: '하나 MG+ S',
     network: '국내·간편결제 특화',
@@ -982,6 +1041,7 @@ const CARD_ISSUER_URLS = {
   opus: 'https://www.card-gorilla.com/card/detail/3022',
   amexGold2: 'https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=AMGLE2',
   the1Sky: 'https://www.samsungcard.com/home/card/cardinfo/PGHPPCCCardCardinfoDetails001?code=AAP1450',
+  aceBlue: 'https://www.shinhancard.com/pconts/html/card/apply/premium/1188283_2205.html',
   mgs: 'https://www.card-gorilla.com/card/detail/2862',
   haru: 'https://www.shinhancard.com/pconts/html/card/apply/credit/1233082_2207.html',
   suwonpay: 'https://www.gmoney.or.kr/base/contents/view?contentsNo=11&menuLevel=2&menuNo=74'
@@ -991,6 +1051,7 @@ const REAL_CARD_IMAGES = {
   opus: '/cards/woori.png',
   amexGold2: '/cards/amex.png',
   the1Sky: '/cards/samsung.png',
+  aceBlue: '/cards/shinhan-ace.png',
   mgs: '/cards/hana.png',
   haru: '/cards/shinhan.png'
 };
@@ -1047,6 +1108,14 @@ const PERK_TRACKERS = {
   the1Sky: [
     { key: 'valet', label: '호텔 발렛', period: 'month', max: 5 },
     { key: 'gift', label: '연간 기프트 15만', period: 'year', max: 1 }
+  ],
+  aceBlue: [
+    { key: 'valet', label: '호텔 발렛', period: 'month', max: 5 },
+    { key: 'airportValet', label: '공항 발렛', period: 'month', max: 3 },
+    { key: 'paulBassett', label: '폴바셋 할인', period: 'month', max: 2 },
+    { key: 'visaLounge', label: 'VISA 공항 라운지', period: 'year', max: 3 },
+    { key: 'premiumBox', label: 'Premium Box', period: 'year', max: 3 },
+    { key: 'gift', label: 'Gift Option', period: 'year', max: 1 }
   ]
 };
 
@@ -1117,8 +1186,8 @@ const BENEFIT_SYNONYMS = {
   쇼핑: ['쇼핑', '백화점', '마트', '온라인', '올리브영', '다이소', '간편결제', '신세계'],
   공항: ['공항', '인천공항', '김포공항', '라운지', '항공'],
   호텔: ['호텔', '리조트', '호시노', '발레파킹', '델리'],
-  바우처: ['바우처', '기프트'],
-  라운지: ['라운지', '더라운지', '마티나', '마티나골드', '스카이허브'],
+  바우처: ['바우처', '기프트', 'gift'],
+  라운지: ['라운지', '더라운지', '마티나', '마티나골드', '스카이허브', 'pp'],
   마티나: ['마티나', '마티나골드'],
   마티나골드: ['마티나골드'],
   스카이허브: ['스카이허브', '더라운지'],
@@ -1131,7 +1200,7 @@ const BRAND_CATEGORY_GROUPS = [
   [['신세계백화점', '롯데백화점', '현대백화점', '더현대', '갤러리아', 'ak플라자'], ['백화점']],
   [['이마트', '트레이더스', '홈플러스', '롯데마트', '코스트코', '하나로마트'], ['마트']],
   [['sk에너지', 'gs칼텍스', '에스오일', 's-oil', 'soil', '현대오일뱅크', '주유소', '기름'], ['주유']],
-  [['신라면세점', '롯데면세점', '신세계면세점', '현대면세점', '면세'], ['면세점']],
+  [['신라면세점', '롯데면세점', '신세계면세점', '현대면세점', 'jdc면세점', '면세'], ['면세점']],
   [['gs25', 'cu', '세븐일레븐', '이마트24', '미니스톱'], ['편의점']],
   [['골프장', '골프존', '스크린골프', '골프연습장'], ['골프']],
   [['아고다', '트립닷컴', '야놀자', '여기어때', '부킹닷컴', '익스피디아', '에어비앤비', '하나투어', '모두투어', '숙박'], ['여행', '호텔', '항공/여행']],
@@ -1141,6 +1210,7 @@ const BRAND_CATEGORY_GROUPS = [
   [['카카오택시', '카카오t', '우버', '타다'], ['택시', '카카오t']],
   [['vips', '빕스'], ['빕스', '아웃백']],
   [['스타벅스', '스벅', '투썸', '투썸플레이스', '폴바셋', '블루보틀', '메가커피', '컴포즈'], ['커피', '스타벅스', '투썸', '폴바셋', '블루보틀']],
+  [['병원', '치과', '한의원', '보건소', '의원', '내과', '피부과', '안과', '정형외과', '이비인후과', '소아과', '의료'], ['병원', '치과', '한의원']],
   [['알리', '알리익스프레스', '아마존', '테무', '아이허브', '직구'], ['해외', '직구']]
 ];
 
@@ -3484,8 +3554,18 @@ function buildPlaceValetHtml(p) {
       return tokens.some((tk) => normPlace.includes(tk));
     });
     if (matched) {
-      const limit = c.id === 'opus' ? '월 3회' : '월 5회';
-      const shortName = c.id === 'opus' ? '우리 오퍼스블루' : c.id === 'amexGold2' ? '현대 아멕스골드2' : c.id === 'the1Sky' ? '삼성 THE 1' : c.name;
+      const isAirportMatch = /공항/.test(matched);
+      const limit = c.id === 'opus' ? '월 3회' : c.id === 'aceBlue' && isAirportMatch ? '월 3회' : '월 5회';
+      const shortName =
+        c.id === 'opus'
+          ? '우리 오퍼스블루'
+          : c.id === 'amexGold2'
+          ? '현대 아멕스골드2'
+          : c.id === 'the1Sky'
+          ? '삼성 THE 1'
+          : c.id === 'aceBlue'
+          ? '신한 에이스 블루라벨'
+          : c.name;
       hits.push({ name: shortName, limit });
     }
   }
