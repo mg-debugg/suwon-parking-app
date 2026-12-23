@@ -1058,7 +1058,7 @@ const REAL_CARD_IMAGES = {
 
 function buildCardArtSvg(id) {
   if (REAL_CARD_IMAGES[id]) {
-    return `<img class="toss-card-real-img" src="${REAL_CARD_IMAGES[id]}" alt="${id}" loading="lazy" />`;
+    return `<img class="toss-card-real-img" src="${REAL_CARD_IMAGES[id]}" alt="${id}" loading="lazy" draggable="false" />`;
   }
   return `<svg width="54" height="35" viewBox="0 0 54 35" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="gSuwon" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>
@@ -1292,7 +1292,7 @@ function renderMyCardBenefits() {
             </div>
             <div class="toss-card-actions">
               <a href="${issuerUrl}" target="_blank" rel="noopener" class="toss-card-link-btn" onclick="event.stopPropagation()" title="${c.name} 공식 혜택 페이지" aria-label="${c.name} 공식 혜택 페이지">↗</a>
-              ${!q ? `<span class="toss-card-chevron">${isOpen ? '▴' : '▾'}</span>` : ''}
+              ${!q ? `<span class="toss-card-chevron">${isOpen ? '▴' : '▾'}</span><span class="toss-card-drag-handle" data-card-drag-handle aria-label="카드 순서 변경" title="꾹 누르거나 끌어 순서 변경">⋮⋮</span>` : ''}
             </div>
           </div>
 
@@ -1374,11 +1374,17 @@ function renderMyCardBenefits() {
     });
   });
 
-  // Tap to expand + Long-press (300ms) drag-to-reorder cards (when not searching)
+  // Tap to expand + Long-press (280ms) or handle drag-to-reorder cards (when not searching)
   let suppressNextClick = false;
   container.querySelectorAll('[data-card-toggle]').forEach((cardEl) => {
     cardEl.addEventListener('click', (e) => {
-      if (e.target.closest('.toss-card-link-btn') || e.target.closest('.perk-stepper')) return;
+      if (
+        e.target.closest('.toss-card-link-btn') ||
+        e.target.closest('.perk-stepper') ||
+        e.target.closest('[data-card-drag-handle]')
+      ) {
+        return;
+      }
       if (suppressNextClick || q) {
         suppressNextClick = false;
         return;
@@ -1391,22 +1397,35 @@ function renderMyCardBenefits() {
 
     if (q) return;
 
+    cardEl.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+    });
+    cardEl.addEventListener('dragstart', (e) => {
+      e.preventDefault();
+    });
+
     let holdTimer = null;
     let dragging = false;
     let startY = 0;
+    let startScrollTop = 0;
+    const scrollParent = cardEl.closest('.tab-view, .card-page, main') || document.scrollingElement;
 
     const startDrag = () => {
+      if (dragging) return;
       dragging = true;
       suppressNextClick = true;
       cardEl.classList.add('reordering');
+      container.classList.add('is-reordering');
       if (navigator.vibrate) {
-        try { navigator.vibrate(18); } catch (_) {}
+        try { navigator.vibrate(20); } catch (_) {}
       }
     };
 
     const moveDrag = (clientY) => {
       if (!dragging) {
-        if (Math.abs(clientY - startY) > 10) {
+        const movedY = Math.abs(clientY - startY);
+        const scrolled = scrollParent ? Math.abs(scrollParent.scrollTop - startScrollTop) : 0;
+        if (movedY > 10 || scrolled > 6) {
           clearTimeout(holdTimer);
           holdTimer = null;
         }
@@ -1417,10 +1436,10 @@ function renderMyCardBenefits() {
         if (sib === cardEl) continue;
         const rect = sib.getBoundingClientRect();
         const mid = rect.top + rect.height / 2;
-        if (clientY < mid && cardEl.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING) {
+        if (clientY < mid && (cardEl.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING)) {
           container.insertBefore(cardEl, sib);
           break;
-        } else if (clientY > mid && cardEl.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        } else if (clientY > mid && (cardEl.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING)) {
           container.insertBefore(cardEl, sib.nextSibling);
           break;
         }
@@ -1433,18 +1452,28 @@ function renderMyCardBenefits() {
       if (!dragging) return;
       dragging = false;
       cardEl.classList.remove('reordering');
+      container.classList.remove('is-reordering');
       const newOrder = Array.from(container.querySelectorAll('.toss-card-box')).map((el) => el.dataset.cardId);
       saveMyCardOrder(newOrder);
       showToast('카드 순서', '카드 순서가 저장되었습니다.');
-      setTimeout(() => { suppressNextClick = false; }, 120);
+      setTimeout(() => { suppressNextClick = false; }, 160);
     };
+
+    const isInteractiveTarget = (target) =>
+      Boolean(target.closest('.toss-card-link-btn') || target.closest('.perk-stepper'));
 
     // Touch events (mobile)
     cardEl.addEventListener('touchstart', (e) => {
-      if (e.target.closest('.toss-card-link-btn') || e.touches.length !== 1) return;
+      if (isInteractiveTarget(e.target) || e.touches.length !== 1) return;
       startY = e.touches[0].clientY;
-      holdTimer = setTimeout(startDrag, 300);
-    }, { passive: true });
+      startScrollTop = scrollParent ? scrollParent.scrollTop : 0;
+      if (e.target.closest('[data-card-drag-handle]')) {
+        if (e.cancelable) e.preventDefault();
+        startDrag();
+      } else {
+        holdTimer = setTimeout(startDrag, 280);
+      }
+    }, { passive: false });
     cardEl.addEventListener('touchmove', (e) => {
       if (e.touches.length !== 1) return;
       if (dragging && e.cancelable) e.preventDefault();
@@ -1455,10 +1484,19 @@ function renderMyCardBenefits() {
 
     // Mouse events (desktop)
     cardEl.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || e.target.closest('.toss-card-link-btn')) return;
+      if (e.button !== 0 || isInteractiveTarget(e.target)) return;
       startY = e.clientY;
-      holdTimer = setTimeout(startDrag, 300);
-      const onMouseMove = (me) => moveDrag(me.clientY);
+      startScrollTop = scrollParent ? scrollParent.scrollTop : 0;
+      if (e.target.closest('[data-card-drag-handle]')) {
+        e.preventDefault();
+        startDrag();
+      } else {
+        holdTimer = setTimeout(startDrag, 280);
+      }
+      const onMouseMove = (me) => {
+        if (dragging) me.preventDefault();
+        moveDrag(me.clientY);
+      };
       const onMouseUp = () => {
         window.removeEventListener('mousemove', onMouseMove);
         window.removeEventListener('mouseup', onMouseUp);
@@ -5693,19 +5731,6 @@ function initParkedCarFeature() {
     window.navigator.standalone === true ||
     String(document.referrer || '').startsWith('android-app://');
   if (isNativeApp) document.body.classList.add('is-native-app');
-
-  // Dismiss sleek launch splash screen cleanly
-  if (typeof window.__hideAppSplash === 'function') {
-    setTimeout(window.__hideAppSplash, 550);
-  } else {
-    const splash = $('appSplash');
-    if (splash) {
-      setTimeout(() => {
-        splash.classList.add('fade-out');
-        setTimeout(() => splash.remove(), 380);
-      }, 550);
-    }
-  }
 
   initPwaSupport();
   initBackButtonExitGuard();

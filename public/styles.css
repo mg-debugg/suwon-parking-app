@@ -1680,7 +1680,11 @@ body.search-fullscreen .bottom-sheet {
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
   border: 1px solid #f1f5f9;
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
 }
 
 .toss-card-box.expanded {
@@ -1694,15 +1698,21 @@ body.search-fullscreen .bottom-sheet {
   gap: 12px;
 }
 
+.my-card-list.is-reordering {
+  touch-action: none;
+}
+
 .toss-card-box.reordering {
   border-color: #2563eb;
-  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.24);
-  transform: scale(1.02);
+  box-shadow: 0 12px 30px rgba(37, 99, 235, 0.28);
+  transform: scale(1.025);
   opacity: 0.96;
-  z-index: 5;
+  z-index: 10;
   position: relative;
   user-select: none;
+  -webkit-user-select: none;
   touch-action: none;
+  background: #f8fbff;
 }
 
 .toss-card-actions {
@@ -1711,6 +1721,27 @@ body.search-fullscreen .bottom-sheet {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.toss-card-drag-handle {
+  width: 24px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  font-size: 15px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.toss-card-drag-handle:active {
+  cursor: grabbing;
+  color: #2563eb;
 }
 
 .toss-card-link-btn {
@@ -1751,6 +1782,10 @@ body.search-fullscreen .bottom-sheet {
   height: auto;
   border-radius: 5px;
   display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.22));
 }
 
@@ -3479,61 +3514,3 @@ body.is-native-app .install-fab-left {
   font-weight: 800;
 }
 
-/* ===== Native App Splash Screen ===== */
-.app-splash {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: linear-gradient(180deg, #ffffff 0%, #f3f7ff 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 0.34s ease, transform 0.34s ease;
-}
-
-.app-splash.fade-out {
-  opacity: 0;
-  transform: scale(1.03);
-  pointer-events: none;
-}
-
-.app-splash-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  animation: splashPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.app-splash-icon {
-  width: 78px;
-  height: 78px;
-  border-radius: 22px;
-  box-shadow: 0 14px 32px rgba(49, 130, 246, 0.28);
-  margin-bottom: 16px;
-}
-
-.app-splash-title {
-  font-size: 23px;
-  font-weight: 800;
-  color: #191f28;
-  letter-spacing: -0.03em;
-}
-
-.app-splash-sub {
-  margin-top: 4px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #8b95a1;
-  letter-spacing: 0.04em;
-}
-
-@keyframes splashPop {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
