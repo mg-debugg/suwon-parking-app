@@ -511,7 +511,8 @@ function isInSuwonOnnuriZone(address, opts, strictRadius) {
 // Verified Onnuri merchants missing from the static data.go.kr snapshot or registered under a different legal name
 const VERIFIED_ONNURI_OVERRIDES = [
   { region: '강원', addrRe: /강릉/, nameRe: /독도네/ }, // 강릉꼬막집 독도네 본점 (강원특별자치도 강릉시 옥천로 47, 동부시장)
-  { region: '강원', addrRe: /강릉/, nameRe: /포항물회/ } // 강릉 포항물회 (강원특별자치도 강릉시 동부시장3길 3, 동부시장)
+  { region: '강원', addrRe: /강릉/, nameRe: /포항물회/ }, // 강릉 포항물회 (강원특별자치도 강릉시 동부시장3길 3, 동부시장)
+  { region: '강원', addrRe: /강릉/, nameRe: /떡볶이는생각하지마세요/ } // 떡볶이는 생각하지 마세요 (강원특별자치도 강릉시 중앙시장1길 6, 강릉중앙시장)
 ];
 
 function checkOnnuriMerchant(name, address, opts = null) {
