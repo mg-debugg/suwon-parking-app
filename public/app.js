@@ -508,8 +508,13 @@ function isInSuwonOnnuriZone(address, opts, strictRadius) {
   return false;
 }
 
+// Verified Onnuri merchants missing from the static data.go.kr snapshot or registered under a different legal name
+const VERIFIED_ONNURI_OVERRIDES = [
+  { region: '강원', addrRe: /강릉/, nameRe: /독도네/ }, // 강릉꼬막집 독도네 본점 (강원특별자치도 강릉시 옥천로 47, 동부시장)
+  { region: '강원', addrRe: /강릉/, nameRe: /포항물회/ } // 강릉 포항물회 (강원특별자치도 강릉시 동부시장3길 3, 동부시장)
+];
+
 function checkOnnuriMerchant(name, address, opts = null) {
-  if (!onnuriHashSet) return null;
   const rawName = String(name || '').trim();
   const n = normShopName(rawName);
   const lotAddr = String((opts && opts.lotAddress) || '').trim();
@@ -519,8 +524,16 @@ function checkOnnuriMerchant(name, address, opts = null) {
   // 1. Always exclude corporate/mall/department store brands
   if (ONNURI_EXCLUDED_BRAND_RE.test(n)) return false;
 
-  // 2. Reject overly short generic names (1-2 chars collide across whole province)
   const fullAddr = `${address || ''} ${lotAddr}`;
+  for (const ov of VERIFIED_ONNURI_OVERRIDES) {
+    if (ov.region === region && ov.addrRe.test(fullAddr) && ov.nameRe.test(n)) {
+      return true;
+    }
+  }
+
+  if (!onnuriHashSet) return null;
+
+  // 2. Reject overly short generic names (1-2 chars collide across whole province)
   const hasMarketCue = /시장|상점가|지하상가|로데오|수산|어시장|오일장|5일장|풍물|아케이드|골목|회센터|특화거리/.test(`${rawName} ${fullAddr}`);
   if (n.length <= 2 && !hasMarketCue) return false;
 
