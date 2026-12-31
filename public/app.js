@@ -512,21 +512,32 @@ function checkOnnuriMerchant(name, address, opts = null) {
   if (!onnuriHashSet) return null;
   const rawName = String(name || '').trim();
   const n = normShopName(rawName);
-  const region = extractRegionShort(address);
+  const lotAddr = String((opts && opts.lotAddress) || '').trim();
+  const region = extractRegionShort(address) || extractRegionShort(lotAddr);
   if (!n || !region) return false;
 
   // 1. Always exclude corporate/mall/department store brands
   if (ONNURI_EXCLUDED_BRAND_RE.test(n)) return false;
 
   // 2. Reject overly short generic names (1-2 chars collide across whole province)
-  const fullAddr = `${address || ''} ${(opts && opts.lotAddress) || ''}`;
-  const hasMarketCue = /시장|상점가|지하상가|로데오/.test(`${rawName} ${fullAddr}`);
+  const fullAddr = `${address || ''} ${lotAddr}`;
+  const hasMarketCue = /시장|상점가|지하상가|로데오|수산|어시장|오일장|5일장|풍물|아케이드|골목|회센터|특화거리/.test(`${rawName} ${fullAddr}`);
   if (n.length <= 2 && !hasMarketCue) return false;
 
-  // 3. Check official Onnuri hash match
-  const matchedExact =
-    onnuriHashSet.has(fnvHash36(`${n}|${region}`)) ||
-    (n.endsWith('본점') && n.length >= 4 && onnuriHashSet.has(fnvHash36(`${n.slice(0, -2)}|${region}`)));
+  // 3. Check official Onnuri hash match (exact + common branch suffix stripped)
+  const candidates = new Set([n]);
+  const suffixStripped = n.replace(/(?:본점|직영점|시장점|중앙점|별관|[0-9]+호점)$/, '');
+  if (suffixStripped.length >= 3) candidates.add(suffixStripped);
+  const citySuffixStripped = n.replace(/(?:속초|강릉|춘천|원주|동해|삼척|태백|영월|평창|정선|양양|고성|인제|홍천|횡성|철원|화천|양구|주문진|수원|중앙시장|전통시장)점$/, '');
+  if (citySuffixStripped.length >= 3) candidates.add(citySuffixStripped);
+
+  let matchedExact = false;
+  for (const cand of candidates) {
+    if (onnuriHashSet.has(fnvHash36(`${cand}|${region}`))) {
+      matchedExact = true;
+      break;
+    }
+  }
   if (!matchedExact) return false;
 
   // 4. Prevent name-only false positives for franchises & stores outside traditional markets/상점가
@@ -538,7 +549,6 @@ function checkOnnuriMerchant(name, address, opts = null) {
   } else {
     // Outside Suwon: block bare franchise/chain matches unless address/name explicitly indicates a market/상점가
     if (isFranchise && !hasMarketCue) return false;
-    if (n.length <= 3 && !hasMarketCue) return false;
   }
 
   return true;
@@ -1622,6 +1632,14 @@ function openDestPayPopup(fp) {
   const chakRegion = !isSuwon ? getChakRegionInfo(fp.address) : null;
   const dotsHtml = buildPayDotsHtml(isSuwonPay, isOnnuri, chakRegion);
 
+  if (isOnnuri === null) {
+    ensureOnnuriLoaded().then((set) => {
+      if (set && state.focusPoint && state.focusPoint.name === fp.name) {
+        openDestPayPopup(fp);
+      }
+    });
+  }
+
   const wrap = document.createElement('div');
   wrap.className = 'dest-pill-popup';
   wrap.innerHTML = `
@@ -2015,9 +2033,28 @@ function loadScript(src) {
   });
 }
 
+function loadLastMapCenter() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('parkle_last_center') || 'null');
+    if (raw && Number.isFinite(raw.lat) && Number.isFinite(raw.lng) && raw.lat > 32 && raw.lat < 39.5 && raw.lng > 124 && raw.lng < 132) {
+      return { lat: raw.lat, lng: raw.lng };
+    }
+  } catch (_) {}
+  return { lat: 37.2725, lng: 127.0185 };
+}
+
+function saveLastMapCenter(lat, lng) {
+  try {
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat > 32 && lat < 39.5 && lng > 124 && lng < 132) {
+      localStorage.setItem('parkle_last_center', JSON.stringify({ lat, lng, ts: Date.now() }));
+    }
+  } catch (_) {}
+}
+
 async function initMapWithConfig(kakaoJsKey) {
   const container = $('parkingMap');
   const badge = $('mapProviderBadge');
+  const initCenter = loadLastMapCenter();
 
   if (kakaoJsKey) {
     try {
@@ -2026,7 +2063,7 @@ async function initMapWithConfig(kakaoJsKey) {
       mapProvider = 'kakao';
       container.innerHTML = '';
       kakaoMap = new window.kakao.maps.Map(container, {
-        center: new window.kakao.maps.LatLng(37.2725, 127.0185),
+        center: new window.kakao.maps.LatLng(initCenter.lat, initCenter.lng),
         level: 6
       });
       kakaoPlaces = new window.kakao.maps.services.Places();
@@ -2079,7 +2116,7 @@ async function initMapWithConfig(kakaoJsKey) {
   mapProvider = 'google_leaflet';
   badge.textContent = '구글맵(한글) · 카카오맵 전환 ▸';
   map = L.map('parkingMap', {
-    center: [37.2725, 127.0185],
+    center: [initCenter.lat, initCenter.lng],
     zoom: 13,
     zoomControl: false
   });
@@ -3474,6 +3511,7 @@ let lastKnownGpsPos = null;
 function applyGpsPosition(lat, lng, accM, savedLoc, keepViewport = false) {
   $('destInput').value = '';
   if (accM > 300 && savedLoc) {
+    saveLastMapCenter(savedLoc.lat, savedLoc.lng);
     setFocusPoint({
       type: 'gps',
       name: '내 위치 (보정됨)',
@@ -3484,6 +3522,7 @@ function applyGpsPosition(lat, lng, accM, savedLoc, keepViewport = false) {
     });
     return;
   }
+  saveLastMapCenter(lat, lng);
   setFocusPoint({
     type: 'gps',
     name: '내 위치',
@@ -3492,6 +3531,53 @@ function applyGpsPosition(lat, lng, accM, savedLoc, keepViewport = false) {
     lng,
     keepViewport
   });
+}
+
+function autoLocateOnStartup() {
+  if (!('geolocation' in navigator)) return;
+  let movedOnce = false;
+  let bestAcc = Infinity;
+
+  const onPos = (pos) => {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    const accM = Math.round(pos.coords.accuracy || 0);
+    lastKnownGpsPos = { lat, lng, accM, ts: Date.now() };
+    saveLastMapCenter(lat, lng);
+
+    // Don't interrupt if user already started a search or opened a place
+    if (($('destInput') && $('destInput').value.trim().length > 0) || (state.placeResults && state.placeResults.length > 0)) {
+      return;
+    }
+
+    if (!movedOnce || accM < bestAcc - 20) {
+      bestAcc = accM;
+      const keepViewport = movedOnce;
+      movedOnce = true;
+      setFocusPoint({
+        type: 'gps',
+        name: '내 위치',
+        address: `정확도 약 ${accM}m`,
+        lat,
+        lng,
+        keepViewport
+      });
+    }
+  };
+
+  // Fast Wi-Fi/Cell/cached position for immediate jump to user location on launch
+  navigator.geolocation.getCurrentPosition(
+    onPos,
+    () => {},
+    { enableHighAccuracy: false, timeout: 4000, maximumAge: 120000 }
+  );
+
+  // Silent high-accuracy GPS refinement in background
+  navigator.geolocation.getCurrentPosition(
+    onPos,
+    () => {},
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+  );
 }
 
 function locateUser() {
@@ -3639,6 +3725,13 @@ function renderPlaceSearchResults() {
 
   const isSuwon = String(p.address || '').includes('수원');
   const isOnnuri = checkOnnuriMerchant(p.name, p.address, p);
+  if (isOnnuri === null) {
+    ensureOnnuriLoaded().then((set) => {
+      if (set && state.listMode === 'places' && state.placeResults && state.placeResults[0] === p) {
+        renderPlaceSearchResults();
+      }
+    });
+  }
   const isSuwonPay = isSuwon ? checkSuwonPayMerchant(p.name, p.address, p) : false;
   const chakRegion = !isSuwon ? getChakRegionInfo(p.address) : null;
   const dotsHtml = buildPayDotsHtml(isSuwonPay, isOnnuri, chakRegion);
@@ -5859,8 +5952,10 @@ function initParkedCarFeature() {
   renderOnlineCardList();
   renderMyCardBenefits();
   renderAlertLogs();
+  ensureOnnuriLoaded();
   const cfg = await loadApiConfig();
   await initMapWithConfig(cfg.kakaoJsKey || '');
+  autoLocateOnStartup();
   await fetchParkingData(false);
   setInterval(() => fetchParkingData(true), 10000);
 })();
